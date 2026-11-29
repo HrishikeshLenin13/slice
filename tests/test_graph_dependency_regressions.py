@@ -19,3 +19,7 @@ class GraphDependencyTests(unittest.TestCase):
     def test_nonclass_base_is_not_a_class_edge(self):
         graph = self.graph("def factory(): pass\nclass Child(factory()): pass\n")
         self.assertEqual(graph.symbols["demo.Child"].bases, set())
+
+    def test_annotated_constructor(self):
+        graph = self.graph("class Item:\n    def work(self): pass\ndef run():\n    item: Item = Item()\n    item.work()\n")
+        self.assertIn("demo.Item.work", graph.symbols["demo.run"].calls)

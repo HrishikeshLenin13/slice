@@ -99,12 +99,13 @@ def _local_type_hints(fn_node: ast.AST, resolve_name) -> dict[str, str]:
                         break
 
     for child in ast.walk(fn_node):
-        if isinstance(child, ast.Assign) and isinstance(child.value, ast.Call):
+        if isinstance(child, (ast.Assign, ast.AnnAssign)) and isinstance(child.value, ast.Call):
             callee = child.value.func
             if isinstance(callee, ast.Name):
                 sid = resolve_name(callee.id)
                 if sid:
-                    for t in child.targets:
+                    targets = child.targets if isinstance(child, ast.Assign) else [child.target]
+                    for t in targets:
                         if isinstance(t, ast.Name):
                             hints[t.id] = sid
     return hints
