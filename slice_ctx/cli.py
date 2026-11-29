@@ -36,8 +36,6 @@ def _naive_baseline(graph: RepoGraph, result) -> tuple[str, int]:
 
 def cmd_analyze(args: argparse.Namespace) -> int:
     modules, symbols = parse_repo(args.repo)
-    graph = RepoGraph(modules, symbols)
-
     if args.target not in symbols:
         print(f"error: symbol {args.target!r} not found.", file=sys.stderr)
         query = args.target.split(".")[-1].casefold()
@@ -48,6 +46,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                 print(f"  {c}", file=sys.stderr)
         return 1
 
+    graph = RepoGraph(modules, symbols)
     result = slice_for(graph, args.target, callee_depth=args.callee_depth, caller_depth=args.caller_depth)
     rendered = render_slice(graph, result, caller_signature_only=not getattr(args, 'full_callers', False))
 
