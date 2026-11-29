@@ -211,6 +211,7 @@ class RepoGraph:
             resolve_name = self._resolver_for(sym.module)
 
             if sym.kind == "class":
+                self.soundness[sid] = check_function(sym.node)
                 for base in sym.node.bases:
                     base_names = _flatten_annotation_names(base)
                     for bn in base_names:
