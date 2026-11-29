@@ -112,6 +112,10 @@ def cmd_analyze(args: argparse.Namespace) -> int:
               f"{len(result.type_refs)} types, {len(result.global_refs)} globals)")
         print(f"tokens [{METHOD}]: slice={slice_tokens}  naive_full_file={naive_tokens}  "
               f"reduction={report['tokens']['reduction_pct']}%")
+        if exceeded:
+            print(f"WARNING: symbol budget exceeded ({len(result.included)} > {limit})")
+        if tokens_exceeded:
+            print(f"WARNING: token budget exceeded ({slice_tokens} > {token_limit})")
         if session_note:
             print(f"session reuse: {session_note['new']} new, {session_note['unchanged']} unchanged, "
                   f"{session_note['changed']} changed -> {session_note['tokens_with_session_reuse']} tokens "
