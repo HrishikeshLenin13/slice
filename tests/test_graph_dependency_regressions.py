@@ -31,3 +31,7 @@ class GraphDependencyTests(unittest.TestCase):
     def test_ambiguous_base_methods_remain_unresolved(self):
         graph = self.graph("class A:\n    def work(self): pass\nclass B:\n    def work(self): pass\nclass C(A, B):\n    def run(self): return self.work()\n")
         self.assertIn("self.work", graph.symbols["demo.C.run"].unresolved_calls)
+
+    def test_inherited_annotated_receiver(self):
+        graph = self.graph("class A:\n    def work(self): pass\nclass B(A): pass\ndef run(item: B): item.work()\n")
+        self.assertIn("demo.A.work", graph.symbols["demo.run"].calls)

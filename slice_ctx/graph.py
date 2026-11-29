@@ -232,7 +232,9 @@ class RepoGraph:
                             if cand in self.symbols:
                                 target_id = cand
                             else:
-                                sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
+                                target_id = self._inherited_method(base_sym, callee.attr) if base_sym.kind == "class" else None
+                                if target_id is None:
+                                    sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
                         else:
                             name_hint = getattr(callee.value, "id", "<expr>")
                             sym.unresolved_calls.add(f"{name_hint}.{callee.attr}")
