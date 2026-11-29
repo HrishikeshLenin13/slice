@@ -38,6 +38,11 @@ def _flatten_annotation_names(node: ast.AST | None) -> list[str]:
     names: list[str] = []
     if node is None:
         return names
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        try:
+            node = ast.parse(node.value, mode="eval").body
+        except (SyntaxError, ValueError):
+            return names
     for child in ast.walk(node):
         if isinstance(child, ast.Name):
             names.append(child.id)

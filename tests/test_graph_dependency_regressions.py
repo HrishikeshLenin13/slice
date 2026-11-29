@@ -47,3 +47,7 @@ class GraphDependencyTests(unittest.TestCase):
     def test_nonclass_annotation_not_used_as_receiver_type(self):
         graph = self.graph("def factory(): pass\ndef run(item: factory): item.work()\n")
         self.assertIn("item.work", graph.symbols["demo.run"].unresolved_calls)
+
+    def test_quoted_forward_annotation(self):
+        graph = self.graph("class Item: pass\ndef run(item: 'Item') -> 'Item': return item\n")
+        self.assertIn("demo.Item", graph.symbols["demo.run"].type_refs)
