@@ -57,6 +57,9 @@ def check_function(node: ast.AST) -> SoundnessReport:
             if isinstance(callee, ast.Name) and callee.id in DYNAMIC_BUILTINS:
                 report.flag(f"call to builtin `{callee.id}()` at line {child.lineno} "
                             f"— target is not statically knowable")
+            if (isinstance(callee, ast.Attribute) and isinstance(callee.value, ast.Name)
+                    and callee.value.id == "builtins" and callee.attr in DYNAMIC_BUILTINS):
+                report.flag(f"call to builtin `builtins.{callee.attr}()` at line {child.lineno} — target is not statically knowable")
             if isinstance(callee, ast.Name) and callee.id in DYNAMIC_IMPORT_CALLS:
                 report.flag(f"dynamic import via `{callee.id}()` at line {child.lineno}")
             if isinstance(callee, ast.Attribute) and callee.attr in DYNAMIC_IMPORT_CALLS:
