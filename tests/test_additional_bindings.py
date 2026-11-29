@@ -10,3 +10,6 @@ class AdditionalBindingTests(unittest.TestCase):
 
     def test_assignment_expression(self):
         self.assertEqual(_assigned_names(ast.parse("def f():\n    if (value := read()): pass\n").body[0]), {"value"})
+
+    def test_exception_binding(self):
+        self.assertEqual(_assigned_names(ast.parse("def f():\n    try: pass\n    except ValueError as error: pass\n").body[0]), {"error"})
