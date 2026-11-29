@@ -102,6 +102,14 @@ def slice_for(
         sym = graph.symbols[sid]
         type_refs |= sym.type_refs
         global_refs |= sym.global_refs
+    pending_globals = list(global_refs)
+    while pending_globals:
+        gid = pending_globals.pop()
+        initializer = graph.symbols[gid]
+        new_globals = initializer.global_refs - global_refs
+        global_refs.update(new_globals)
+        pending_globals.extend(new_globals)
+        type_refs.update(initializer.type_refs)
     # base classes of any referenced class also count as type context
     pending_types = list(type_refs)
     while pending_types:
