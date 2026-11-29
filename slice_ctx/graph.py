@@ -75,6 +75,10 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
             names.add(child.target.id)
         elif isinstance(child, (ast.For, ast.AsyncFor, ast.comprehension)):
             names.update(assignment_names(child.target))
+        elif isinstance(child, (ast.Import, ast.ImportFrom)):
+            for alias in child.names:
+                if alias.name != "*":
+                    names.add(alias.asname or alias.name.split(".")[0])
         elif isinstance(child, ast.ExceptHandler) and child.name is not None:
             names.add(child.name)
         elif isinstance(child, (ast.With, ast.AsyncWith)):
