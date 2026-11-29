@@ -131,7 +131,8 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 
 def cmd_symbols(args: argparse.Namespace) -> int:
     _, symbols = parse_repo(args.repo)
-    ids = sorted(sid for sid in symbols if args.query.casefold() in sid.casefold() and (not args.kind or symbols[sid].kind == args.kind) and (not args.module or symbols[sid].module == args.module or symbols[sid].module.startswith(args.module + ".")))
+    query = args.query.casefold()
+    ids = sorted(sid for sid in symbols if query in sid.casefold() and (not args.kind or symbols[sid].kind == args.kind) and (not args.module or symbols[sid].module == args.module or symbols[sid].module.startswith(args.module + ".")))
     total = len(ids)
     selected = ids[args.offset:None if args.limit is None else args.offset + args.limit]
     values = [{"id":sid,"kind":symbols[sid].kind,"module":symbols[sid].module,"path":symbols[sid].file_path,"line":symbols[sid].lineno,"end_line":symbols[sid].end_lineno} for sid in selected] if args.details else selected
