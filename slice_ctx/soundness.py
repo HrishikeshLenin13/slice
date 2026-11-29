@@ -64,6 +64,8 @@ def check_function(node: ast.AST) -> SoundnessReport:
                 report.flag(f"dynamic import via `{callee.id}()` at line {child.lineno}")
             if isinstance(callee, ast.Attribute) and callee.attr in DYNAMIC_IMPORT_CALLS:
                 report.flag(f"dynamic import via `.{callee.attr}()` at line {child.lineno}")
+            if isinstance(callee, ast.BoolOp):
+                report.flag(f"call through a boolean-selected callable at line {child.lineno} — target not statically fixed")
             if isinstance(callee, ast.IfExp):
                 report.flag(f"call through a conditional callable at line {child.lineno} — target not statically fixed")
             if isinstance(callee, ast.Call):
