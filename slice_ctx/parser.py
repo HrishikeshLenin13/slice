@@ -124,9 +124,11 @@ def parse_module(repo_root: str, file_path: str) -> tuple[ModuleInfo, dict[str, 
         if isinstance(node, ast.Import):
             for alias in node.names:
                 local = alias.asname or alias.name.split(".")[0]
-                mod_info.import_map[local] = alias.name
+                mod_info.import_map[local] = alias.name if alias.asname else local
         elif isinstance(node, ast.ImportFrom):
             if (target_module := imported_module_name(module, file_path, node)) is None:
+                if any(a.name == "*" for a in node.names):
+                    mod_info.star_imports.append("." * node.level + (node.module or ""))
                 continue
             if any(a.name == "*" for a in node.names):
                 mod_info.star_imports.append(target_module)

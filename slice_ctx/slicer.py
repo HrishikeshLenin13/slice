@@ -25,7 +25,7 @@ slice blindly.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from .graph import RepoGraph
 from .parser import Symbol
@@ -42,6 +42,10 @@ class SliceResult:
     sound: bool
     unsound_reasons: dict[str, list[str]] = field(default_factory=dict)  # symbol id -> reasons
     unresolved: dict[str, list[str]] = field(default_factory=dict)       # symbol id -> unresolved call names
+
+    def to_dict(self) -> dict:
+        """Return an independent JSON-serializable snapshot of this slice."""
+        return asdict(self)
 
     def symbols_in_order(self) -> list[str]:
         return list(self.included)

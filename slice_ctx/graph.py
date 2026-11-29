@@ -75,6 +75,12 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
             names.add(child.target.id)
         elif isinstance(child, (ast.For, ast.AsyncFor, ast.comprehension)):
             names.update(assignment_names(child.target))
+        elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and child is not fn_node:
+            names.add(child.name)
+        elif isinstance(child, (ast.Import, ast.ImportFrom)):
+            for alias in child.names:
+                if alias.name != "*":
+                    names.add(alias.asname or alias.name.split(".")[0])
         elif isinstance(child, ast.ExceptHandler) and child.name is not None:
             names.add(child.name)
         elif isinstance(child, (ast.With, ast.AsyncWith)):
@@ -174,6 +180,21 @@ class RepoGraph:
             frontier = {base for sid in frontier for base in self.symbols[sid].bases}
         return None
 
+    def _qualified_import(self, module: str, node: ast.AST, local_names: set[str]) -> str | None:
+        parts = []
+        while isinstance(node, ast.Attribute):
+            parts.append(node.attr)
+            node = node.value
+        if not isinstance(node, ast.Name) or node.id in local_names:
+            return None
+        if f"{module}.{node.id}" in self.symbols:
+            return None
+        imported = self.modules[module].import_map.get(node.id)
+        if imported is None:
+            return None
+        candidate = ".".join([imported, *reversed(parts)])
+        return candidate if candidate in self.symbols else None
+
     # -- main pass -------------------------------------------------------------
 
     def _build(self):
@@ -233,8 +254,7 @@ class RepoGraph:
 
                     if isinstance(callee, ast.Name):
                         target_id = None if callee.id in local_names else resolve_name(callee.id)
-                        if target_id is None and callee.id not in local_names \
-                                and callee.id not in BUILTIN_NAMES:
+                        if target_id is None and (callee.id in local_names or callee.id not in BUILTIN_NAMES):
                             sym.unresolved_calls.add(callee.id)
 
                     elif isinstance(callee, ast.Attribute):
@@ -256,8 +276,10 @@ class RepoGraph:
                                 if target_id is None:
                                     sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
                         else:
-                            name_hint = getattr(callee.value, "id", "<expr>")
-                            sym.unresolved_calls.add(f"{name_hint}.{callee.attr}")
+                            target_id = self._qualified_import(sym.module, callee, local_names)
+                            if target_id is None:
+                                name_hint = getattr(callee.value, "id", "<expr>")
+                                sym.unresolved_calls.add(f"{name_hint}.{callee.attr}")
 
                     if target_id:
                         target_sym = self.symbols[target_id]
@@ -266,6 +288,11 @@ class RepoGraph:
                         else:
                             sym.calls.add(target_id)
                             self.callers.setdefault(target_id, set()).add(sid)
+
+                elif isinstance(child, ast.Attribute) and isinstance(child.ctx, ast.Load):
+                    gid = self._qualified_import(sym.module, child, local_names)
+                    if gid and self.symbols[gid].kind == "global":
+                        sym.global_refs.add(gid)
 
                 # global reads (same-module or imported, e.g. `from x import SOME_CONST`)
                 elif isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load):
