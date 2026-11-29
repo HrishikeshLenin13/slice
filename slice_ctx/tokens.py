@@ -14,7 +14,7 @@ try:
     _ENC = tiktoken.get_encoding("cl100k_base")
 
     def count_tokens(text: str) -> int:
-        return len(_ENC.encode(text))
+        return len(_ENC.encode_ordinary(text))
 
     METHOD = "tiktoken(cl100k_base)"
 
