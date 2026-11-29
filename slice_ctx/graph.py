@@ -167,7 +167,9 @@ class RepoGraph:
             # annotations -> type_refs
             fn = sym.node
             if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                for a in list(fn.args.args) + list(fn.args.posonlyargs) + list(fn.args.kwonlyargs):
+                parameters = fn.args.args + fn.args.posonlyargs + fn.args.kwonlyargs
+                parameters += [a for a in (fn.args.vararg, fn.args.kwarg) if a is not None]
+                for a in parameters:
                     for n in _flatten_annotation_names(a.annotation):
                         r = resolve_name(n)
                         if r and self.symbols[r].kind == "class":
