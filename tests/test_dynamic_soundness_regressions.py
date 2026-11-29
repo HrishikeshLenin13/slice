@@ -1,0 +1,16 @@
+import ast
+import unittest
+
+from slice_ctx.soundness import check_function
+
+
+class DynamicImportTests(unittest.TestCase):
+    def test_builtin_import_is_flagged(self):
+        node = ast.parse("def load(name):\n    return __import__(name)\n").body[0]
+        report = check_function(node)
+        self.assertFalse(report.sound)
+        self.assertTrue(any("__import__" in reason for reason in report.reasons))
+
+    def test_ordinary_call_does_not_trigger_import_warning(self):
+        node = ast.parse("def load(name):\n    return str(name)\n").body[0]
+        self.assertTrue(check_function(node).sound)
