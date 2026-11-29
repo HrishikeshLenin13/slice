@@ -51,3 +51,7 @@ class GraphDependencyTests(unittest.TestCase):
     def test_quoted_forward_annotation(self):
         graph = self.graph("class Item: pass\ndef run(item: 'Item') -> 'Item': return item\n")
         self.assertIn("demo.Item", graph.symbols["demo.run"].type_refs)
+
+    def test_nested_global_does_not_override_outer_local(self):
+        graph = self.graph("VALUE = 1\ndef outer():\n    VALUE = 2\n    def inner():\n        global VALUE\n    return VALUE\n")
+        self.assertNotIn("demo.VALUE", graph.symbols["demo.outer"].global_refs)

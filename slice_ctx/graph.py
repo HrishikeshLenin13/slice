@@ -81,9 +81,13 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
             for item in child.items:
                 if item.optional_vars is not None:
                     names.update(assignment_names(item.optional_vars))
-    for child in ast.walk(fn_node):
+    pending = list(getattr(fn_node, 'body', []))
+    while pending:
+        child = pending.pop()
         if isinstance(child, ast.Global):
             names.difference_update(child.names)
+        elif not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            pending.extend(ast.iter_child_nodes(child))
     return names
 
 
