@@ -66,10 +66,10 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
             names.add(child.target.id)
         elif isinstance(child, (ast.For, ast.AsyncFor, ast.comprehension)):
             names.update(assignment_names(child.target))
-        elif isinstance(child, ast.With):
+        elif isinstance(child, (ast.With, ast.AsyncWith)):
             for item in child.items:
-                if item.optional_vars and isinstance(item.optional_vars, ast.Name):
-                    names.add(item.optional_vars.id)
+                if item.optional_vars is not None:
+                    names.update(assignment_names(item.optional_vars))
     return names
 
 
