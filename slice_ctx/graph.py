@@ -67,6 +67,9 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
         if isinstance(child, ast.Assign):
             for t in child.targets:
                 names.update(assignment_names(t))
+        elif isinstance(child, ast.Delete):
+            for target in child.targets:
+                names.update(assignment_names(target))
         elif isinstance(child, ast.NamedExpr):
             names.update(assignment_names(child.target))
         elif isinstance(child, ast.AugAssign):

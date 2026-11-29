@@ -18,3 +18,7 @@ class PatternBindingTests(unittest.TestCase):
     def test_mapping_rest_shadows_module_global(self):
         graph = self.graph("rest = 1\ndef run(obj):\n    match obj:\n        case {'x': x, **rest}: return rest\n")
         self.assertNotIn("demo.rest", graph.symbols["demo.run"].global_refs)
+
+    def test_delete_binding_is_local(self):
+        graph = self.graph("VALUE = 1\ndef run():\n    del VALUE\n    return VALUE\n")
+        self.assertNotIn("demo.VALUE", graph.symbols["demo.run"].global_refs)
