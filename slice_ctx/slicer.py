@@ -104,14 +104,22 @@ def slice_for(
         sym = graph.symbols[sid]
         type_refs |= sym.type_refs
         global_refs |= sym.global_refs
-    pending_globals = list(global_refs)
-    while pending_globals:
-        gid = pending_globals.pop()
+    pending_dependencies = list(global_refs)
+    visited_dependencies = set()
+    while pending_dependencies:
+        gid = pending_dependencies.pop()
+        if gid in visited_dependencies:
+            continue
+        visited_dependencies.add(gid)
         initializer = graph.symbols[gid]
         new_globals = initializer.global_refs - global_refs
         global_refs.update(new_globals)
-        pending_globals.extend(new_globals)
+        pending_dependencies.extend(new_globals)
         type_refs.update(initializer.type_refs)
+        if callee_depth is None:
+            new_calls = initializer.calls - callees - {target_id}
+            callees.update(new_calls)
+            pending_dependencies.extend(new_calls)
     # base classes of any referenced class also count as type context
     pending_types = list(type_refs)
     while pending_types:
