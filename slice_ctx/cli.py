@@ -184,6 +184,9 @@ def main(argv: list[str] | None = None) -> int:
     if not Path(args.repo).is_dir():
         parser.error(f"repo is not a directory: {args.repo}")
     try:
+        if args.output and Path(args.output).resolve().suffix == ".py":
+            print("error: refusing to overwrite a Python source file with a report", file=sys.stderr)
+            return 1
         if args.output:
             output = io.StringIO()
             with redirect_stdout(output): status = args.func(args)
