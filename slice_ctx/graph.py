@@ -161,10 +161,11 @@ class RepoGraph:
                         if resolved:
                             sym.bases.add(resolved)
                             sym.type_refs.add(resolved)
-                continue  # classes themselves don't have a "body" to walk for calls
 
-            if sym.kind == "global":
+        for sid, sym in self.symbols.items():
+            if sym.kind in ("class", "global"):
                 continue
+            resolve_name = self._resolver_for(sym.module)
 
             # function or method: full pass
             self.soundness[sid] = check_function(sym.node)

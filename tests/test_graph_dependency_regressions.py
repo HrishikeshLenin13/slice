@@ -1,0 +1,17 @@
+from pathlib import Path
+import tempfile
+import unittest
+
+from slice_ctx.graph import RepoGraph
+from slice_ctx.parser import parse_repo
+
+
+class GraphDependencyTests(unittest.TestCase):
+    def graph(self, source):
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root) / "demo.py").write_text(source, encoding="utf-8")
+            return RepoGraph(*parse_repo(root))
+
+    def test_reverse_definition_order(self):
+        graph = self.graph("class Child(Parent):\n    def run(self): return self.work()\nclass Parent(Grandparent): pass\nclass Grandparent: pass\n")
+        self.assertEqual(graph.symbols["demo.Parent"].bases, {"demo.Grandparent"})
