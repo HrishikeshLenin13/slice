@@ -70,7 +70,7 @@ def check_function(node: ast.AST) -> SoundnessReport:
                 report.flag(f"call to `{callee.id}()` at line {child.lineno} whose value came "
                             f"from a subscript lookup (dispatch table) — target not statically fixed")
 
-        if isinstance(child, ast.FunctionDef) and child.name in DYNAMIC_ATTR_HOOKS:
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name in DYNAMIC_ATTR_HOOKS:
             report.flag(f"defines `{child.name}` at line {child.lineno} — attribute "
                         f"access on instances of this class is not statically resolvable")
 
