@@ -214,14 +214,14 @@ class RepoGraph:
                             sym.type_refs.add(resolved)
 
         for sid, sym in self.symbols.items():
-            if sym.kind in ("class", "global"):
+            if sym.kind == "class":
                 continue
             resolve_name = self._resolver_for(sym.module)
 
             # function or method: full pass
             self.soundness[sid] = check_function(sym.node)
 
-            local_names = _assigned_names(sym.node)
+            local_names = set() if sym.kind == "global" else _assigned_names(sym.node)
             def resolve_class(name: str) -> str | None:
                 candidate = resolve_name(name)
                 if candidate and self.symbols[candidate].kind == "class":
