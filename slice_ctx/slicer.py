@@ -151,6 +151,7 @@ def render_slice(graph: RepoGraph, result: SliceResult, *, caller_signature_only
 
     parts = []
     full_callees = set(result.callees)
+    caller_ids = set(result.callers)
     for file_path in sorted(by_file):
         parts.append(f"# --- {file_path} ---")
         for sym in sorted(by_file[file_path], key=lambda s: s.lineno):
@@ -158,7 +159,7 @@ def render_slice(graph: RepoGraph, result: SliceResult, *, caller_signature_only
             src = sym.source
             if (
                 caller_signature_only
-                and sym.id in result.callers
+                and sym.id in caller_ids
                 and sym.id not in full_callees
                 and sym.id != result.target
                 and sym.kind in ("function", "method")

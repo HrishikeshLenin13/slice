@@ -38,6 +38,11 @@ def _flatten_annotation_names(node: ast.AST | None) -> list[str]:
     names: list[str] = []
     if node is None:
         return names
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        try:
+            node = ast.parse(node.value, mode="eval").body
+        except (SyntaxError, ValueError):
+            return names
     for child in ast.walk(node):
         if isinstance(child, ast.Name):
             names.append(child.id)
@@ -76,9 +81,13 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
             for item in child.items:
                 if item.optional_vars is not None:
                     names.update(assignment_names(item.optional_vars))
-    for child in ast.walk(fn_node):
+    pending = list(getattr(fn_node, 'body', []))
+    while pending:
+        child = pending.pop()
         if isinstance(child, ast.Global):
             names.difference_update(child.names)
+        elif not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            pending.extend(ast.iter_child_nodes(child))
     return names
 
 
@@ -99,12 +108,13 @@ def _local_type_hints(fn_node: ast.AST, resolve_name) -> dict[str, str]:
                         break
 
     for child in ast.walk(fn_node):
-        if isinstance(child, ast.Assign) and isinstance(child.value, ast.Call):
+        if isinstance(child, (ast.Assign, ast.AnnAssign)) and isinstance(child.value, ast.Call):
             callee = child.value.func
             if isinstance(callee, ast.Name):
                 sid = resolve_name(callee.id)
                 if sid:
-                    for t in child.targets:
+                    targets = child.targets if isinstance(child, ast.Assign) else [child.target]
+                    for t in targets:
                         if isinstance(t, ast.Name):
                             hints[t.id] = sid
     return hints
@@ -144,6 +154,26 @@ class RepoGraph:
         class_id = f"{sym.module}.{sym.qualname.split('.')[0]}"
         return self.symbols.get(class_id)
 
+    def _inherited_method(self, owner: Symbol, name: str) -> str | None:
+        """Return a method only when the nearest candidate is unambiguous."""
+        frontier = set(owner.bases)
+        visited = {owner.id}
+        while frontier:
+            frontier -= visited
+            if not frontier:
+                break
+            visited.update(frontier)
+            if len(frontier) != 1:
+                # Without a full MRO, a nearer method on one branch can be
+                # preceded by an ancestor on another branch.
+                return None
+            sid = next(iter(frontier))
+            candidate = f"{sid}.{name}"
+            if candidate in self.symbols:
+                return candidate
+            frontier = {base for sid in frontier for base in self.symbols[sid].bases}
+        return None
+
     # -- main pass -------------------------------------------------------------
 
     def _build(self):
@@ -158,19 +188,26 @@ class RepoGraph:
                     base_names = _flatten_annotation_names(base)
                     for bn in base_names:
                         resolved = resolve_name(bn)
-                        if resolved:
+                        if resolved and self.symbols[resolved].kind == "class":
                             sym.bases.add(resolved)
                             sym.type_refs.add(resolved)
-                continue  # classes themselves don't have a "body" to walk for calls
 
-            if sym.kind == "global":
+        for sid, sym in self.symbols.items():
+            if sym.kind in ("class", "global"):
                 continue
+            resolve_name = self._resolver_for(sym.module)
 
             # function or method: full pass
             self.soundness[sid] = check_function(sym.node)
 
             local_names = _assigned_names(sym.node)
-            local_type_hints = _local_type_hints(sym.node, resolve_name)
+            def resolve_class(name: str) -> str | None:
+                candidate = resolve_name(name)
+                if candidate and self.symbols[candidate].kind == "class":
+                    return candidate
+                return None
+
+            local_type_hints = _local_type_hints(sym.node, resolve_class)
             owner_class = self._class_owner(sym)
 
             # annotations -> type_refs
@@ -195,7 +232,7 @@ class RepoGraph:
                     target_id = None
 
                     if isinstance(callee, ast.Name):
-                        target_id = resolve_name(callee.id)
+                        target_id = None if callee.id in local_names else resolve_name(callee.id)
                         if target_id is None and callee.id not in local_names \
                                 and callee.id not in BUILTIN_NAMES:
                             sym.unresolved_calls.add(callee.id)
@@ -206,14 +243,7 @@ class RepoGraph:
                             if mid in self.symbols:
                                 target_id = mid
                             else:
-                                # best-effort: check statically-known bases
-                                for base_id in owner_class.bases:
-                                    base_sym = self.symbols.get(base_id)
-                                    if base_sym:
-                                        cand = f"{base_sym.module}.{base_sym.qualname}.{callee.attr}"
-                                        if cand in self.symbols:
-                                            target_id = cand
-                                            break
+                                target_id = self._inherited_method(owner_class, callee.attr)
                                 if target_id is None:
                                     sym.unresolved_calls.add(f"self.{callee.attr}")
                         elif isinstance(callee.value, ast.Name) and callee.value.id in local_type_hints:
@@ -222,7 +252,9 @@ class RepoGraph:
                             if cand in self.symbols:
                                 target_id = cand
                             else:
-                                sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
+                                target_id = self._inherited_method(base_sym, callee.attr) if base_sym.kind == "class" else None
+                                if target_id is None:
+                                    sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
                         else:
                             name_hint = getattr(callee.value, "id", "<expr>")
                             sym.unresolved_calls.add(f"{name_hint}.{callee.attr}")

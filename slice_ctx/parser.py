@@ -105,7 +105,7 @@ def discover_py_files(repo_root: str) -> list[str]:
         ]
         for fn in filenames:
             path = os.path.join(dirpath, fn)
-            if fn.endswith(".py") and not os.path.islink(path):
+            if fn.endswith(".py") and not os.path.islink(path) and os.path.isfile(path):
                 out.append(path)
     return sorted(out)
 

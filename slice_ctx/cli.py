@@ -48,7 +48,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         return 1
 
     result = slice_for(graph, args.target, callee_depth=args.callee_depth, caller_depth=args.caller_depth)
-    rendered = render_slice(graph, result)
+    rendered = render_slice(graph, result, caller_signature_only=not getattr(args, 'full_callers', False))
 
     slice_tokens = count_tokens(rendered)
     naive_text, naive_tokens = _naive_baseline(graph, result)
@@ -140,7 +140,10 @@ def cmd_symbols(args: argparse.Namespace) -> int:
 
 
 def non_negative_depth(value: str) -> int:
-    depth = int(value)
+    try:
+        depth = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a non-negative integer") from None
     if depth < 0:
         raise argparse.ArgumentTypeError("depth must be non-negative")
     return depth
@@ -164,6 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     p_analyze.add_argument("--output", help="write the report to a UTF-8 file instead of stdout")
     p_analyze.add_argument("--max-tokens",type=non_negative_depth,help="exit 5 when rendered context exceeds this token budget; never truncate")
     p_analyze.add_argument("--max-symbols", type=non_negative_depth, help="exit 4 when a complete report exceeds this symbol budget")
+    p_analyze.add_argument("--full-callers", action="store_true", help="include full caller bodies in rendered context")
     p_analyze.add_argument("--include-source", action="store_true", help="include rendered context in JSON reports")
     p_analyze.add_argument("--strict", action="store_true", help="exit 3 for an uncertified slice without hiding its report")
     p_analyze.set_defaults(func=cmd_analyze)
