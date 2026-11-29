@@ -95,13 +95,21 @@ def _get_source_segment(source: str, node: ast.AST) -> str:
     return "\n".join(source.split("\n")[start:end])
 
 
+EXCLUDED_DIRECTORIES = frozenset({
+    ".git", "__pycache__", "venv", ".venv", "node_modules", ".slice",
+    ".tox", ".nox", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+})
+
+
 def discover_py_files(repo_root: str) -> list[str]:
     out = []
-    for dirpath, dirnames, filenames in os.walk(repo_root):
+    def raise_walk_error(error: OSError) -> None:
+        raise error
+
+    for dirpath, dirnames, filenames in os.walk(repo_root, onerror=raise_walk_error):
         dirnames[:] = [
             d for d in dirnames
-            if d not in (".git", "__pycache__", "venv", ".venv", "node_modules", ".slice",
-                         ".tox", ".nox", ".pytest_cache", ".mypy_cache", ".ruff_cache")
+            if d not in EXCLUDED_DIRECTORIES
         ]
         for fn in filenames:
             path = os.path.join(dirpath, fn)

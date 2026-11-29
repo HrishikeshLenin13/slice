@@ -42,7 +42,7 @@ class Session:
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     saved = json.load(f)
-            except (json.JSONDecodeError, UnicodeDecodeError):
+            except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
                 saved = {}
             # A cache is expendable; corrupted entries must trigger full
             # context instead of crashing or falsely suppressing changed code.
@@ -102,6 +102,16 @@ class Session:
         diff = "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n" for line in diff_lines)
         self._state[file_path] = {"hash": h, "content": content}
         return ContextUnit(file_path, "changed", h, diff)
+
+    def __len__(self) -> int:
+        """Return the number of cached context units."""
+        return len(self._state)
+
+    def clear(self) -> int:
+        """Forget all cached units; return the number removed."""
+        count = len(self._state)
+        self._state.clear()
+        return count
 
     def discard(self, file_path: str) -> bool:
         """Forget one cached context unit; return whether it existed."""

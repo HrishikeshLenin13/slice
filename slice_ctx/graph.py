@@ -67,6 +67,9 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
         if isinstance(child, ast.Assign):
             for t in child.targets:
                 names.update(assignment_names(t))
+        elif isinstance(child, ast.Delete):
+            for target in child.targets:
+                names.update(assignment_names(target))
         elif isinstance(child, ast.NamedExpr):
             names.update(assignment_names(child.target))
         elif isinstance(child, ast.AugAssign):
@@ -81,6 +84,10 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
             for alias in child.names:
                 if alias.name != "*":
                     names.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(child, (ast.MatchAs, ast.MatchStar)) and child.name is not None:
+            names.add(child.name)
+        elif isinstance(child, ast.MatchMapping) and child.rest is not None:
+            names.add(child.rest)
         elif isinstance(child, ast.ExceptHandler) and child.name is not None:
             names.add(child.name)
         elif isinstance(child, (ast.With, ast.AsyncWith)):
@@ -133,6 +140,12 @@ class RepoGraph:
         self.callers: dict[str, set[str]] = {sid: set() for sid in symbols}
         self.soundness: dict[str, SoundnessReport] = {}
         self.module_soundness: dict[str, SoundnessReport] = {}
+        for sym in self.symbols.values():
+            sym.calls.clear()
+            sym.unresolved_calls.clear()
+            sym.type_refs.clear()
+            sym.global_refs.clear()
+            sym.bases.clear()
         self._build()
 
     # -- resolution helpers --------------------------------------------------
@@ -205,6 +218,7 @@ class RepoGraph:
             resolve_name = self._resolver_for(sym.module)
 
             if sym.kind == "class":
+                self.soundness[sid] = check_function(sym.node)
                 for base in sym.node.bases:
                     base_names = _flatten_annotation_names(base)
                     for bn in base_names:
@@ -214,14 +228,14 @@ class RepoGraph:
                             sym.type_refs.add(resolved)
 
         for sid, sym in self.symbols.items():
-            if sym.kind in ("class", "global"):
+            if sym.kind == "class":
                 continue
             resolve_name = self._resolver_for(sym.module)
 
             # function or method: full pass
             self.soundness[sid] = check_function(sym.node)
 
-            local_names = _assigned_names(sym.node)
+            local_names = set() if sym.kind == "global" else _assigned_names(sym.node)
             def resolve_class(name: str) -> str | None:
                 candidate = resolve_name(name)
                 if candidate and self.symbols[candidate].kind == "class":
@@ -230,6 +244,12 @@ class RepoGraph:
 
             local_type_hints = _local_type_hints(sym.node, resolve_class)
             owner_class = self._class_owner(sym)
+            receiver_names = set()
+            if owner_class and isinstance(sym.node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                positional = sym.node.args.posonlyargs + sym.node.args.args
+                is_static = any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in sym.node.decorator_list)
+                if positional and not is_static:
+                    receiver_names.add(positional[0].arg)
 
             # annotations -> type_refs
             fn = sym.node
@@ -258,14 +278,14 @@ class RepoGraph:
                             sym.unresolved_calls.add(callee.id)
 
                     elif isinstance(callee, ast.Attribute):
-                        if isinstance(callee.value, ast.Name) and callee.value.id == "self" and owner_class:
+                        if isinstance(callee.value, ast.Name) and callee.value.id in receiver_names and owner_class:
                             mid = f"{sym.module}.{owner_class.qualname}.{callee.attr}"
                             if mid in self.symbols:
                                 target_id = mid
                             else:
                                 target_id = self._inherited_method(owner_class, callee.attr)
                                 if target_id is None:
-                                    sym.unresolved_calls.add(f"self.{callee.attr}")
+                                    sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
                         elif isinstance(callee.value, ast.Name) and callee.value.id in local_type_hints:
                             base_sym = self.symbols[local_type_hints[callee.value.id]]
                             cand = f"{base_sym.module}.{base_sym.qualname}.{callee.attr}"
@@ -276,7 +296,14 @@ class RepoGraph:
                                 if target_id is None:
                                     sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
                         else:
-                            target_id = self._qualified_import(sym.module, callee, local_names)
+                            if isinstance(callee.value, ast.Name) and callee.value.id not in local_names:
+                                receiver = resolve_name(callee.value.id)
+                                if receiver and self.symbols[receiver].kind == "class":
+                                    candidate = f"{receiver}.{callee.attr}"
+                                    if candidate in self.symbols:
+                                        target_id = candidate
+                            if target_id is None:
+                                target_id = self._qualified_import(sym.module, callee, local_names)
                             if target_id is None:
                                 name_hint = getattr(callee.value, "id", "<expr>")
                                 sym.unresolved_calls.add(f"{name_hint}.{callee.attr}")
@@ -305,10 +332,9 @@ class RepoGraph:
         sym = self.symbols.get(sid)
         if sym is None:
             return False
-        if sym.kind in ("function", "method"):
-            rep = self.soundness.get(sid)
-            if rep and not rep.sound:
-                return False
+        rep = self.soundness.get(sid)
+        if rep and not rep.sound:
+            return False
         if self.module_soundness.get(sym.module) and not self.module_soundness[sym.module].sound:
             return False
         return True

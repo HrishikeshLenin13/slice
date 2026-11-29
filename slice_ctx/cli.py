@@ -36,8 +36,6 @@ def _naive_baseline(graph: RepoGraph, result) -> tuple[str, int]:
 
 def cmd_analyze(args: argparse.Namespace) -> int:
     modules, symbols = parse_repo(args.repo)
-    graph = RepoGraph(modules, symbols)
-
     if args.target not in symbols:
         print(f"error: symbol {args.target!r} not found.", file=sys.stderr)
         query = args.target.split(".")[-1].casefold()
@@ -48,6 +46,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
                 print(f"  {c}", file=sys.stderr)
         return 1
 
+    graph = RepoGraph(modules, symbols)
     result = slice_for(graph, args.target, callee_depth=args.callee_depth, caller_depth=args.caller_depth)
     rendered = render_slice(graph, result, caller_signature_only=not getattr(args, 'full_callers', False))
 
@@ -112,6 +111,10 @@ def cmd_analyze(args: argparse.Namespace) -> int:
               f"{len(result.type_refs)} types, {len(result.global_refs)} globals)")
         print(f"tokens [{METHOD}]: slice={slice_tokens}  naive_full_file={naive_tokens}  "
               f"reduction={report['tokens']['reduction_pct']}%")
+        if exceeded:
+            print(f"WARNING: symbol budget exceeded ({len(result.included)} > {limit})")
+        if tokens_exceeded:
+            print(f"WARNING: token budget exceeded ({slice_tokens} > {token_limit})")
         if session_note:
             print(f"session reuse: {session_note['new']} new, {session_note['unchanged']} unchanged, "
                   f"{session_note['changed']} changed -> {session_note['tokens_with_session_reuse']} tokens "
@@ -128,7 +131,8 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 
 def cmd_symbols(args: argparse.Namespace) -> int:
     _, symbols = parse_repo(args.repo)
-    ids = sorted(sid for sid in symbols if args.query.casefold() in sid.casefold() and (not args.kind or symbols[sid].kind == args.kind) and (not args.module or symbols[sid].module == args.module or symbols[sid].module.startswith(args.module + ".")))
+    query = args.query.casefold()
+    ids = sorted(sid for sid in symbols if query in sid.casefold() and (not args.kind or symbols[sid].kind == args.kind) and (not args.module or symbols[sid].module == args.module or symbols[sid].module.startswith(args.module + ".")))
     total = len(ids)
     selected = ids[args.offset:None if args.limit is None else args.offset + args.limit]
     values = [{"id":sid,"kind":symbols[sid].kind,"module":symbols[sid].module,"path":symbols[sid].file_path,"line":symbols[sid].lineno,"end_line":symbols[sid].end_lineno} for sid in selected] if args.details else selected

@@ -26,6 +26,8 @@ slice blindly.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import io
+import tokenize
 
 from .graph import RepoGraph
 from .parser import Symbol
@@ -102,6 +104,22 @@ def slice_for(
         sym = graph.symbols[sid]
         type_refs |= sym.type_refs
         global_refs |= sym.global_refs
+    pending_dependencies = list(global_refs)
+    visited_dependencies = set()
+    while pending_dependencies:
+        gid = pending_dependencies.pop()
+        if gid in visited_dependencies:
+            continue
+        visited_dependencies.add(gid)
+        initializer = graph.symbols[gid]
+        new_globals = initializer.global_refs - global_refs
+        global_refs.update(new_globals)
+        pending_dependencies.extend(new_globals)
+        type_refs.update(initializer.type_refs)
+        if callee_depth is None:
+            new_calls = initializer.calls - callees - {target_id}
+            callees.update(new_calls)
+            pending_dependencies.extend(new_calls)
     # base classes of any referenced class also count as type context
     pending_types = list(type_refs)
     while pending_types:
@@ -145,6 +163,29 @@ def slice_for(
     )
 
 
+def _caller_signature(source: str) -> str:
+    """Keep the complete function header, including multiline parameters."""
+    lines = source.splitlines(keepends=True)
+    depth = 0
+    seen_def = False
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type == tokenize.NAME and token.string == "def":
+                seen_def = True
+            if not seen_def or token.type != tokenize.OP:
+                continue
+            if token.string in ("(", "[", "{"):
+                depth += 1
+            elif token.string in (")", "]", "}"):
+                depth -= 1
+            elif token.string == ":" and depth == 0:
+                row, column = token.end
+                return "".join(lines[:row - 1]) + lines[row - 1][:column]
+    except (tokenize.TokenError, IndentationError):
+        pass
+    return lines[0].rstrip() if lines else ""
+
+
 def render_slice(graph: RepoGraph, result: SliceResult, *, caller_signature_only: bool = True) -> str:
     """Render a slice as source text grouped by file, the way it would
     actually be handed to a model as context."""
@@ -168,7 +209,6 @@ def render_slice(graph: RepoGraph, result: SliceResult, *, caller_signature_only
                 and sym.id != result.target
                 and sym.kind in ("function", "method")
             ):
-                first_line = src.splitlines()[0] if src else ""
-                src = first_line + "\n    ...  # (caller body omitted; only the call site matters here)"
+                src = _caller_signature(src) + "\n    ...  # (caller body omitted; only the call site matters here)"
             parts.append(f"\n# [{tag}] {sym.id}\n{src}")
     return "\n".join(parts)
