@@ -42,7 +42,7 @@ class Session:
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     saved = json.load(f)
-            except (json.JSONDecodeError, UnicodeDecodeError):
+            except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
                 saved = {}
             # A cache is expendable; corrupted entries must trigger full
             # context instead of crashing or falsely suppressing changed code.
