@@ -174,6 +174,19 @@ class RepoGraph:
             frontier = {base for sid in frontier for base in self.symbols[sid].bases}
         return None
 
+    def _qualified_import(self, module: str, node: ast.AST, local_names: set[str]) -> str | None:
+        parts = []
+        while isinstance(node, ast.Attribute):
+            parts.append(node.attr)
+            node = node.value
+        if not isinstance(node, ast.Name) or node.id in local_names:
+            return None
+        imported = self.modules[module].import_map.get(node.id)
+        if imported is None:
+            return None
+        candidate = ".".join([imported, *reversed(parts)])
+        return candidate if candidate in self.symbols else None
+
     # -- main pass -------------------------------------------------------------
 
     def _build(self):
@@ -256,8 +269,10 @@ class RepoGraph:
                                 if target_id is None:
                                     sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
                         else:
-                            name_hint = getattr(callee.value, "id", "<expr>")
-                            sym.unresolved_calls.add(f"{name_hint}.{callee.attr}")
+                            target_id = self._qualified_import(sym.module, callee, local_names)
+                            if target_id is None:
+                                name_hint = getattr(callee.value, "id", "<expr>")
+                                sym.unresolved_calls.add(f"{name_hint}.{callee.attr}")
 
                     if target_id:
                         target_sym = self.symbols[target_id]

@@ -1,0 +1,24 @@
+from pathlib import Path
+import tempfile
+import unittest
+
+from slice_ctx.graph import RepoGraph
+from slice_ctx.parser import parse_repo
+
+
+class ImportResolutionTests(unittest.TestCase):
+    def graph(self, files):
+        with tempfile.TemporaryDirectory() as root:
+            for name, source in files.items():
+                path = Path(root) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(source, encoding="utf-8")
+            return RepoGraph(*parse_repo(root))
+
+    def test_module_alias_call(self):
+        graph = self.graph({"helper.py": "def work(): pass\n", "main.py": "import helper as h\ndef run(): h.work()\n"})
+        self.assertIn("helper.work", graph.symbols["main.run"].calls)
+
+    def test_shadowed_import_is_not_resolved(self):
+        graph = self.graph({"helper.py": "def work(): pass\n", "main.py": "import helper as h\ndef run(h): h.work()\n"})
+        self.assertNotIn("helper.work", graph.symbols["main.run"].calls)
