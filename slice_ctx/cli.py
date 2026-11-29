@@ -40,7 +40,8 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 
     if args.target not in symbols:
         print(f"error: symbol {args.target!r} not found.", file=sys.stderr)
-        candidates = [s for s in symbols if args.target.split(".")[-1] in s]
+        query = args.target.split(".")[-1].casefold()
+        candidates = [s for s in symbols if query and query in s.casefold()]
         if candidates:
             print("did you mean one of:", file=sys.stderr)
             for c in sorted(candidates)[:10]:
