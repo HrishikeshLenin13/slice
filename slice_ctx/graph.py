@@ -252,8 +252,7 @@ class RepoGraph:
 
                     if isinstance(callee, ast.Name):
                         target_id = None if callee.id in local_names else resolve_name(callee.id)
-                        if target_id is None and callee.id not in local_names \
-                                and callee.id not in BUILTIN_NAMES:
+                        if target_id is None and (callee.id in local_names or callee.id not in BUILTIN_NAMES):
                             sym.unresolved_calls.add(callee.id)
 
                     elif isinstance(callee, ast.Attribute):

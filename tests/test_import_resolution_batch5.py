@@ -38,3 +38,7 @@ class ImportResolutionTests(unittest.TestCase):
     def test_nested_function_shadows_module_function(self):
         graph = self.graph({"main.py": "def work(): pass\ndef run():\n    def work(): pass\n    work()\n"})
         self.assertNotIn("main.work", graph.symbols["main.run"].calls)
+
+    def test_local_callable_is_reported_unresolved(self):
+        graph = self.graph({"main.py": "def run(callback): return callback()\n"})
+        self.assertIn("callback", graph.symbols["main.run"].unresolved_calls)
