@@ -184,6 +184,10 @@ def main(argv: list[str] | None = None) -> int:
     if not Path(args.repo).is_dir():
         parser.error(f"repo is not a directory: {args.repo}")
     try:
+        session_path = getattr(args, "session", None)
+        if args.output and session_path and Path(args.output).resolve() == Path(session_path).resolve():
+            print("error: report and session must use different files", file=sys.stderr)
+            return 1
         if args.output and Path(args.output).resolve().suffix == ".py":
             print("error: refusing to overwrite a Python source file with a report", file=sys.stderr)
             return 1
