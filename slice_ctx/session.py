@@ -103,6 +103,10 @@ class Session:
         self._state[file_path] = {"hash": h, "content": content}
         return ContextUnit(file_path, "changed", h, diff)
 
+    def __len__(self) -> int:
+        """Return the number of cached context units."""
+        return len(self._state)
+
     def clear(self) -> int:
         """Forget all cached units; return the number removed."""
         count = len(self._state)
