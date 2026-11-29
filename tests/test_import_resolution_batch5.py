@@ -34,3 +34,7 @@ class ImportResolutionTests(unittest.TestCase):
     def test_unaliased_dotted_import(self):
         graph = self.graph({"pkg/helper.py": "def work(): pass\n", "main.py": "import pkg.helper\ndef run(): pkg.helper.work()\n"})
         self.assertIn("pkg.helper.work", graph.symbols["main.run"].calls)
+
+    def test_nested_function_shadows_module_function(self):
+        graph = self.graph({"main.py": "def work(): pass\ndef run():\n    def work(): pass\n    work()\n"})
+        self.assertNotIn("main.work", graph.symbols["main.run"].calls)
