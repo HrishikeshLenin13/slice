@@ -158,7 +158,7 @@ class RepoGraph:
                     base_names = _flatten_annotation_names(base)
                     for bn in base_names:
                         resolved = resolve_name(bn)
-                        if resolved:
+                        if resolved and self.symbols[resolved].kind == "class":
                             sym.bases.add(resolved)
                             sym.type_refs.add(resolved)
 

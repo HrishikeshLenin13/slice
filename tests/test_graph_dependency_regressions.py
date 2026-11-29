@@ -15,3 +15,7 @@ class GraphDependencyTests(unittest.TestCase):
     def test_reverse_definition_order(self):
         graph = self.graph("class Child(Parent):\n    def run(self): return self.work()\nclass Parent(Grandparent): pass\nclass Grandparent: pass\n")
         self.assertEqual(graph.symbols["demo.Parent"].bases, {"demo.Grandparent"})
+
+    def test_nonclass_base_is_not_a_class_edge(self):
+        graph = self.graph("def factory(): pass\nclass Child(factory()): pass\n")
+        self.assertEqual(graph.symbols["demo.Child"].bases, set())
