@@ -35,3 +35,7 @@ class GraphDependencyTests(unittest.TestCase):
     def test_inherited_annotated_receiver(self):
         graph = self.graph("class A:\n    def work(self): pass\nclass B(A): pass\ndef run(item: B): item.work()\n")
         self.assertIn("demo.A.work", graph.symbols["demo.run"].calls)
+
+    def test_parameter_shadows_module_function(self):
+        graph = self.graph("def work(): pass\ndef run(work): work()\n")
+        self.assertNotIn("demo.work", graph.symbols["demo.run"].calls)
