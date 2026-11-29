@@ -282,6 +282,11 @@ class RepoGraph:
                             sym.calls.add(target_id)
                             self.callers.setdefault(target_id, set()).add(sid)
 
+                elif isinstance(child, ast.Attribute) and isinstance(child.ctx, ast.Load):
+                    gid = self._qualified_import(sym.module, child, local_names)
+                    if gid and self.symbols[gid].kind == "global":
+                        sym.global_refs.add(gid)
+
                 # global reads (same-module or imported, e.g. `from x import SOME_CONST`)
                 elif isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load):
                     if child.id not in local_names:

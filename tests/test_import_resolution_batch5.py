@@ -22,3 +22,7 @@ class ImportResolutionTests(unittest.TestCase):
     def test_shadowed_import_is_not_resolved(self):
         graph = self.graph({"helper.py": "def work(): pass\n", "main.py": "import helper as h\ndef run(h): h.work()\n"})
         self.assertNotIn("helper.work", graph.symbols["main.run"].calls)
+
+    def test_qualified_global(self):
+        graph = self.graph({"helper.py": "VALUE = 42\n", "main.py": "import helper as h\ndef run(): return h.VALUE\n"})
+        self.assertIn("helper.VALUE", graph.symbols["main.run"].global_refs)
