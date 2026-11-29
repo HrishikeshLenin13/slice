@@ -44,7 +44,7 @@ class SliceResult:
     unresolved: dict[str, list[str]] = field(default_factory=dict)       # symbol id -> unresolved call names
 
     def symbols_in_order(self) -> list[str]:
-        return self.included
+        return list(self.included)
 
 
 def slice_for(

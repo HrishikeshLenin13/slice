@@ -77,7 +77,7 @@ def assignment_names(target):
 
 def _module_name_for(root: str, file_path: str) -> str:
     rel = os.path.relpath(file_path, root)
-    if rel.endswith("__init__.py"):
+    if os.path.basename(file_path) == "__init__.py":
         rel = rel[: -len("__init__.py")].rstrip("/\\")
     else:
         rel = rel[: -len(".py")]

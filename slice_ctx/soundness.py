@@ -43,6 +43,9 @@ def check_function(node: ast.AST) -> SoundnessReport:
     # walk over Call nodes alone would miss it.
     subscript_bound_names: set[str] = set()
     for child in ast.walk(node):
+        if (isinstance(child, ast.AnnAssign) and isinstance(child.value, ast.Subscript)
+                and isinstance(child.target, ast.Name)):
+            subscript_bound_names.add(child.target.id)
         if isinstance(child, ast.Assign) and isinstance(child.value, ast.Subscript):
             for t in child.targets:
                 if isinstance(t, ast.Name):
@@ -54,6 +57,8 @@ def check_function(node: ast.AST) -> SoundnessReport:
             if isinstance(callee, ast.Name) and callee.id in DYNAMIC_BUILTINS:
                 report.flag(f"call to builtin `{callee.id}()` at line {child.lineno} "
                             f"— target is not statically knowable")
+            if isinstance(callee, ast.Name) and callee.id in DYNAMIC_IMPORT_CALLS:
+                report.flag(f"dynamic import via `{callee.id}()` at line {child.lineno}")
             if isinstance(callee, ast.Attribute) and callee.attr in DYNAMIC_IMPORT_CALLS:
                 report.flag(f"dynamic import via `.{callee.attr}()` at line {child.lineno}")
             # Direct call through a subscript: `TABLE[key](...)`
@@ -65,7 +70,7 @@ def check_function(node: ast.AST) -> SoundnessReport:
                 report.flag(f"call to `{callee.id}()` at line {child.lineno} whose value came "
                             f"from a subscript lookup (dispatch table) — target not statically fixed")
 
-        if isinstance(child, ast.FunctionDef) and child.name in DYNAMIC_ATTR_HOOKS:
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name in DYNAMIC_ATTR_HOOKS:
             report.flag(f"defines `{child.name}` at line {child.lineno} — attribute "
                         f"access on instances of this class is not statically resolvable")
 
