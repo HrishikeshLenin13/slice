@@ -154,9 +154,14 @@ class RepoGraph:
             if not frontier:
                 break
             visited.update(frontier)
-            matches = {f"{sid}.{name}" for sid in frontier if f"{sid}.{name}" in self.symbols}
-            if matches:
-                return next(iter(matches)) if len(matches) == 1 else None
+            if len(frontier) != 1:
+                # Without a full MRO, a nearer method on one branch can be
+                # preceded by an ancestor on another branch.
+                return None
+            sid = next(iter(frontier))
+            candidate = f"{sid}.{name}"
+            if candidate in self.symbols:
+                return candidate
             frontier = {base for sid in frontier for base in self.symbols[sid].bases}
         return None
 

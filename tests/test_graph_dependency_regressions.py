@@ -39,3 +39,7 @@ class GraphDependencyTests(unittest.TestCase):
     def test_parameter_shadows_module_function(self):
         graph = self.graph("def work(): pass\ndef run(work): work()\n")
         self.assertNotIn("demo.work", graph.symbols["demo.run"].calls)
+
+    def test_multiple_inheritance_mro_not_guessed(self):
+        graph = self.graph("class Root:\n    def work(self): pass\nclass A(Root): pass\nclass B:\n    def work(self): pass\nclass C(A, B):\n    def run(self): self.work()\n")
+        self.assertIn("self.work", graph.symbols["demo.C.run"].unresolved_calls)
