@@ -23,3 +23,11 @@ class GraphDependencyTests(unittest.TestCase):
     def test_annotated_constructor(self):
         graph = self.graph("class Item:\n    def work(self): pass\ndef run():\n    item: Item = Item()\n    item.work()\n")
         self.assertIn("demo.Item.work", graph.symbols["demo.run"].calls)
+
+    def test_grandparent_method(self):
+        graph = self.graph("class Child(Parent):\n    def run(self): return self.work()\nclass Parent(Grandparent): pass\nclass Grandparent:\n    def work(self): pass\n")
+        self.assertIn("demo.Grandparent.work", graph.symbols["demo.Child.run"].calls)
+
+    def test_ambiguous_base_methods_remain_unresolved(self):
+        graph = self.graph("class A:\n    def work(self): pass\nclass B:\n    def work(self): pass\nclass C(A, B):\n    def run(self): return self.work()\n")
+        self.assertIn("self.work", graph.symbols["demo.C.run"].unresolved_calls)

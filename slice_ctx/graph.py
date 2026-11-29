@@ -145,6 +145,21 @@ class RepoGraph:
         class_id = f"{sym.module}.{sym.qualname.split('.')[0]}"
         return self.symbols.get(class_id)
 
+    def _inherited_method(self, owner: Symbol, name: str) -> str | None:
+        """Return a method only when the nearest candidate is unambiguous."""
+        frontier = set(owner.bases)
+        visited = {owner.id}
+        while frontier:
+            frontier -= visited
+            if not frontier:
+                break
+            visited.update(frontier)
+            matches = {f"{sid}.{name}" for sid in frontier if f"{sid}.{name}" in self.symbols}
+            if matches:
+                return next(iter(matches)) if len(matches) == 1 else None
+            frontier = {base for sid in frontier for base in self.symbols[sid].bases}
+        return None
+
     # -- main pass -------------------------------------------------------------
 
     def _build(self):
@@ -208,14 +223,7 @@ class RepoGraph:
                             if mid in self.symbols:
                                 target_id = mid
                             else:
-                                # best-effort: check statically-known bases
-                                for base_id in owner_class.bases:
-                                    base_sym = self.symbols.get(base_id)
-                                    if base_sym:
-                                        cand = f"{base_sym.module}.{base_sym.qualname}.{callee.attr}"
-                                        if cand in self.symbols:
-                                            target_id = cand
-                                            break
+                                target_id = self._inherited_method(owner_class, callee.attr)
                                 if target_id is None:
                                     sym.unresolved_calls.add(f"self.{callee.attr}")
                         elif isinstance(callee.value, ast.Name) and callee.value.id in local_type_hints:
