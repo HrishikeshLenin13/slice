@@ -43,7 +43,7 @@ def check_function(node: ast.AST) -> SoundnessReport:
     # walk over Call nodes alone would miss it.
     subscript_bound_names: set[str] = set()
     for child in ast.walk(node):
-        if (isinstance(child, ast.AnnAssign) and isinstance(child.value, ast.Subscript)
+        if (isinstance(child, (ast.AnnAssign, ast.NamedExpr)) and isinstance(child.value, ast.Subscript)
                 and isinstance(child.target, ast.Name)):
             subscript_bound_names.add(child.target.id)
         if isinstance(child, ast.Assign) and isinstance(child.value, ast.Subscript):
