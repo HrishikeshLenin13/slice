@@ -192,7 +192,13 @@ class RepoGraph:
             self.soundness[sid] = check_function(sym.node)
 
             local_names = _assigned_names(sym.node)
-            local_type_hints = _local_type_hints(sym.node, resolve_name)
+            def resolve_class(name: str) -> str | None:
+                candidate = resolve_name(name)
+                if candidate and self.symbols[candidate].kind == "class":
+                    return candidate
+                return None
+
+            local_type_hints = _local_type_hints(sym.node, resolve_class)
             owner_class = self._class_owner(sym)
 
             # annotations -> type_refs

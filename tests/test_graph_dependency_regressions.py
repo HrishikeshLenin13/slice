@@ -43,3 +43,7 @@ class GraphDependencyTests(unittest.TestCase):
     def test_multiple_inheritance_mro_not_guessed(self):
         graph = self.graph("class Root:\n    def work(self): pass\nclass A(Root): pass\nclass B:\n    def work(self): pass\nclass C(A, B):\n    def run(self): self.work()\n")
         self.assertIn("self.work", graph.symbols["demo.C.run"].unresolved_calls)
+
+    def test_nonclass_annotation_not_used_as_receiver_type(self):
+        graph = self.graph("def factory(): pass\ndef run(item: factory): item.work()\n")
+        self.assertIn("item.work", graph.symbols["demo.run"].unresolved_calls)
