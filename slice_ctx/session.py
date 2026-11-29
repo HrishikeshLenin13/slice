@@ -93,12 +93,13 @@ class Session:
             return ContextUnit(file_path, "unchanged", h, "")
 
         old_content = prior.get("content", "")
-        diff = "".join(difflib.unified_diff(
+        diff_lines = difflib.unified_diff(
             old_content.splitlines(keepends=True),
             content.splitlines(keepends=True),
             fromfile=f"{file_path} (last seen)",
             tofile=f"{file_path} (now)",
-        ))
+        )
+        diff = "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n" for line in diff_lines)
         self._state[file_path] = {"hash": h, "content": content}
         return ContextUnit(file_path, "changed", h, diff)
 
