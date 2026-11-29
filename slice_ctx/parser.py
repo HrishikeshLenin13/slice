@@ -100,7 +100,8 @@ def discover_py_files(repo_root: str) -> list[str]:
     for dirpath, dirnames, filenames in os.walk(repo_root):
         dirnames[:] = [
             d for d in dirnames
-            if d not in (".git", "__pycache__", "venv", ".venv", "node_modules", ".slice")
+            if d not in (".git", "__pycache__", "venv", ".venv", "node_modules", ".slice",
+                         ".tox", ".nox", ".pytest_cache", ".mypy_cache", ".ruff_cache")
         ]
         for fn in filenames:
             if fn.endswith(".py"):
