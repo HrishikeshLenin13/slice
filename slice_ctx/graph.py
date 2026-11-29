@@ -187,6 +187,8 @@ class RepoGraph:
             node = node.value
         if not isinstance(node, ast.Name) or node.id in local_names:
             return None
+        if f"{module}.{node.id}" in self.symbols:
+            return None
         imported = self.modules[module].import_map.get(node.id)
         if imported is None:
             return None
