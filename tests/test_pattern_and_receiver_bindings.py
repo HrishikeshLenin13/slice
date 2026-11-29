@@ -22,3 +22,7 @@ class PatternBindingTests(unittest.TestCase):
     def test_delete_binding_is_local(self):
         graph = self.graph("VALUE = 1\ndef run():\n    del VALUE\n    return VALUE\n")
         self.assertNotIn("demo.VALUE", graph.symbols["demo.run"].global_refs)
+
+    def test_classmethod_receiver(self):
+        graph = self.graph("class Item:\n    @classmethod\n    def run(cls): return cls.work()\n    @classmethod\n    def work(cls): return 1\n")
+        self.assertIn("demo.Item.work", graph.symbols["demo.Item.run"].calls)

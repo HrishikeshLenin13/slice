@@ -244,6 +244,11 @@ class RepoGraph:
 
             local_type_hints = _local_type_hints(sym.node, resolve_class)
             owner_class = self._class_owner(sym)
+            receiver_names = {"self"}
+            if owner_class and isinstance(sym.node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                positional = sym.node.args.posonlyargs + sym.node.args.args
+                if positional and any(isinstance(d, ast.Name) and d.id == "classmethod" for d in sym.node.decorator_list):
+                    receiver_names.add(positional[0].arg)
 
             # annotations -> type_refs
             fn = sym.node
@@ -272,14 +277,14 @@ class RepoGraph:
                             sym.unresolved_calls.add(callee.id)
 
                     elif isinstance(callee, ast.Attribute):
-                        if isinstance(callee.value, ast.Name) and callee.value.id == "self" and owner_class:
+                        if isinstance(callee.value, ast.Name) and callee.value.id in receiver_names and owner_class:
                             mid = f"{sym.module}.{owner_class.qualname}.{callee.attr}"
                             if mid in self.symbols:
                                 target_id = mid
                             else:
                                 target_id = self._inherited_method(owner_class, callee.attr)
                                 if target_id is None:
-                                    sym.unresolved_calls.add(f"self.{callee.attr}")
+                                    sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
                         elif isinstance(callee.value, ast.Name) and callee.value.id in local_type_hints:
                             base_sym = self.symbols[local_type_hints[callee.value.id]]
                             cand = f"{base_sym.module}.{base_sym.qualname}.{callee.attr}"
