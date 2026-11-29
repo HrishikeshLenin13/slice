@@ -95,16 +95,14 @@ def slice_for(
         type_refs |= sym.type_refs
         global_refs |= sym.global_refs
     # base classes of any referenced class also count as type context
-    changed = True
-    while changed:
-        changed = False
-        for tid in list(type_refs):
-            tsym = graph.symbols.get(tid)
-            if tsym and tsym.kind == "class":
-                new_bases = tsym.bases - type_refs
-                if new_bases:
-                    type_refs |= new_bases
-                    changed = True
+    pending_types = list(type_refs)
+    while pending_types:
+        tid = pending_types.pop()
+        tsym = graph.symbols.get(tid)
+        if tsym and tsym.kind == "class":
+            new_bases = tsym.bases - type_refs
+            type_refs.update(new_bases)
+            pending_types.extend(new_bases)
 
     included_order = [target_id] + sorted(callees) + sorted(callers) + sorted(type_refs) + sorted(global_refs)
     # de-dup while preserving first-seen order
