@@ -103,6 +103,12 @@ class Session:
         self._state[file_path] = {"hash": h, "content": content}
         return ContextUnit(file_path, "changed", h, diff)
 
+    def clear(self) -> int:
+        """Forget all cached units; return the number removed."""
+        count = len(self._state)
+        self._state.clear()
+        return count
+
     def discard(self, file_path: str) -> bool:
         """Forget one cached context unit; return whether it existed."""
         return self._state.pop(file_path, None) is not None
