@@ -244,10 +244,11 @@ class RepoGraph:
 
             local_type_hints = _local_type_hints(sym.node, resolve_class)
             owner_class = self._class_owner(sym)
-            receiver_names = {"self"}
+            receiver_names = set()
             if owner_class and isinstance(sym.node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 positional = sym.node.args.posonlyargs + sym.node.args.args
-                if positional and any(isinstance(d, ast.Name) and d.id == "classmethod" for d in sym.node.decorator_list):
+                is_static = any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in sym.node.decorator_list)
+                if positional and not is_static:
                     receiver_names.add(positional[0].arg)
 
             # annotations -> type_refs
