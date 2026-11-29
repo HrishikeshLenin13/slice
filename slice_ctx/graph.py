@@ -26,7 +26,7 @@ from __future__ import annotations
 import ast
 import builtins
 
-from .parser import ModuleInfo, Symbol
+from .parser import ModuleInfo, Symbol, assignment_names
 from .soundness import check_function, check_module_star_imports, SoundnessReport
 
 BUILTIN_NAMES = set(dir(builtins))
@@ -61,18 +61,15 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
     for child in ast.walk(fn_node):
         if isinstance(child, ast.Assign):
             for t in child.targets:
-                if isinstance(t, ast.Name):
-                    names.add(t.id)
+                names.update(assignment_names(t))
         elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
             names.add(child.target.id)
-        elif isinstance(child, (ast.For, ast.AsyncFor)) and isinstance(child.target, ast.Name):
-            names.add(child.target.id)
-        elif isinstance(child, (ast.comprehension,)) and isinstance(child.target, ast.Name):
-            names.add(child.target.id)
-        elif isinstance(child, ast.With):
+        elif isinstance(child, (ast.For, ast.AsyncFor, ast.comprehension)):
+            names.update(assignment_names(child.target))
+        elif isinstance(child, (ast.With, ast.AsyncWith)):
             for item in child.items:
-                if item.optional_vars and isinstance(item.optional_vars, ast.Name):
-                    names.add(item.optional_vars.id)
+                if item.optional_vars is not None:
+                    names.update(assignment_names(item.optional_vars))
     return names
 
 
@@ -170,7 +167,9 @@ class RepoGraph:
             # annotations -> type_refs
             fn = sym.node
             if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                for a in list(fn.args.args) + list(fn.args.posonlyargs) + list(fn.args.kwonlyargs):
+                parameters = fn.args.args + fn.args.posonlyargs + fn.args.kwonlyargs
+                parameters += [a for a in (fn.args.vararg, fn.args.kwarg) if a is not None]
+                for a in parameters:
                     for n in _flatten_annotation_names(a.annotation):
                         r = resolve_name(n)
                         if r and self.symbols[r].kind == "class":

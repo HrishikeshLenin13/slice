@@ -85,14 +85,14 @@ def _module_name_for(root: str, file_path: str) -> str:
     return ".".join(parts) if parts else os.path.splitext(os.path.basename(file_path))[0]
 
 
-def _get_source_segment(source_lines: list[str], node: ast.AST) -> str:
-    seg = ast.get_source_segment("\n".join(source_lines), node)
+def _get_source_segment(source: str, node: ast.AST) -> str:
+    seg = ast.get_source_segment(source, node)
     if seg is not None:
         return seg
     # fallback: slice by line numbers
     start = getattr(node, "lineno", 1) - 1
     end = getattr(node, "end_lineno", start + 1)
-    return "\n".join(source_lines[start:end])
+    return "\n".join(source.split("\n")[start:end])
 
 
 def discover_py_files(repo_root: str) -> list[str]:
@@ -113,7 +113,6 @@ def parse_module(repo_root: str, file_path: str) -> tuple[ModuleInfo, dict[str, 
         source = f.read()
     tree = ast.parse(source, filename=file_path)
     module = _module_name_for(repo_root, file_path)
-    lines = source.splitlines()
 
     mod_info = ModuleInfo(module=module, file_path=file_path, tree=tree, source=source)
     symbols: dict[str, Symbol] = {}
@@ -141,14 +140,14 @@ def parse_module(repo_root: str, file_path: str) -> tuple[ModuleInfo, dict[str, 
             symbols[sid] = Symbol(
                 id=sid, kind="function", module=module, file_path=file_path,
                 qualname=node.name, lineno=node.lineno, end_lineno=node.end_lineno,
-                source=_get_source_segment(lines, node), node=node,
+                source=_get_source_segment(source, node), node=node,
             )
         elif isinstance(node, ast.ClassDef):
             sid = f"{module}.{node.name}"
             symbols[sid] = Symbol(
                 id=sid, kind="class", module=module, file_path=file_path,
                 qualname=node.name, lineno=node.lineno, end_lineno=node.end_lineno,
-                source=_get_source_segment(lines, node), node=node,
+                source=_get_source_segment(source, node), node=node,
             )
             for item in node.body:
                 if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -156,7 +155,7 @@ def parse_module(repo_root: str, file_path: str) -> tuple[ModuleInfo, dict[str, 
                     symbols[mid] = Symbol(
                         id=mid, kind="method", module=module, file_path=file_path,
                         qualname=f"{node.name}.{item.name}", lineno=item.lineno,
-                        end_lineno=item.end_lineno, source=_get_source_segment(lines, item),
+                        end_lineno=item.end_lineno, source=_get_source_segment(source, item),
                         node=item,
                     )
         elif isinstance(node, (ast.Assign, ast.AnnAssign)):
@@ -167,7 +166,7 @@ def parse_module(repo_root: str, file_path: str) -> tuple[ModuleInfo, dict[str, 
                     symbols[sid] = Symbol(
                         id=sid, kind="global", module=module, file_path=file_path,
                         qualname=binding_name, lineno=node.lineno, end_lineno=node.end_lineno,
-                        source=_get_source_segment(lines, node), node=node,
+                        source=_get_source_segment(source, node), node=node,
                     )
 
     return mod_info, symbols
