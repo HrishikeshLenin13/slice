@@ -51,7 +51,14 @@ class Session:
                     if not isinstance(entry, dict):
                         continue
                     content = entry.get("content")
-                    if isinstance(content, str) and entry.get("hash") == _hash(content):
+                    if not isinstance(content, str):
+                        continue
+                    try:
+                        valid_hash = _hash(content)
+                    except UnicodeEncodeError:
+                        # JSON escapes can represent invalid lone surrogates.
+                        continue
+                    if entry.get("hash") == valid_hash:
                         self._state[file_path] = {"hash": entry["hash"], "content": content}
 
     def save(self) -> None:
