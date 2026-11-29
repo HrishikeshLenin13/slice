@@ -26,7 +26,7 @@ from __future__ import annotations
 import ast
 import builtins
 
-from .parser import ModuleInfo, Symbol
+from .parser import ModuleInfo, Symbol, assignment_names
 from .soundness import check_function, check_module_star_imports, SoundnessReport
 
 BUILTIN_NAMES = set(dir(builtins))
@@ -61,8 +61,7 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
     for child in ast.walk(fn_node):
         if isinstance(child, ast.Assign):
             for t in child.targets:
-                if isinstance(t, ast.Name):
-                    names.add(t.id)
+                names.update(assignment_names(t))
         elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
             names.add(child.target.id)
         elif isinstance(child, (ast.For, ast.AsyncFor)) and isinstance(child.target, ast.Name):
