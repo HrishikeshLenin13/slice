@@ -21,3 +21,7 @@ class GraphTests(unittest.TestCase):
     def test_dynamic_global_initializer(self):
         graph = self.graph("VALUE = eval('1')\n")
         self.assertFalse(graph.is_sound("demo.VALUE"))
+
+    def test_class_qualified_static_method(self):
+        graph = self.graph("class Item:\n    @staticmethod\n    def work(): pass\ndef run(): Item.work()\n")
+        self.assertIn("demo.Item.work", graph.symbols["demo.run"].calls)

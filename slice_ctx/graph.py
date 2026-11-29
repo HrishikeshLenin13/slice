@@ -276,7 +276,14 @@ class RepoGraph:
                                 if target_id is None:
                                     sym.unresolved_calls.add(f"{callee.value.id}.{callee.attr}")
                         else:
-                            target_id = self._qualified_import(sym.module, callee, local_names)
+                            if isinstance(callee.value, ast.Name) and callee.value.id not in local_names:
+                                receiver = resolve_name(callee.value.id)
+                                if receiver and self.symbols[receiver].kind == "class":
+                                    candidate = f"{receiver}.{callee.attr}"
+                                    if candidate in self.symbols:
+                                        target_id = candidate
+                            if target_id is None:
+                                target_id = self._qualified_import(sym.module, callee, local_names)
                             if target_id is None:
                                 name_hint = getattr(callee.value, "id", "<expr>")
                                 sym.unresolved_calls.add(f"{name_hint}.{callee.attr}")
