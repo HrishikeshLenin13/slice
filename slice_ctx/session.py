@@ -89,7 +89,7 @@ class Session:
             self._state[file_path] = {"hash": h, "content": content}
             return ContextUnit(file_path, "new", h, content)
 
-        if prior["hash"] == h:
+        if prior["hash"] == h and prior["content"] == content:
             return ContextUnit(file_path, "unchanged", h, "")
 
         old_content = prior.get("content", "")
