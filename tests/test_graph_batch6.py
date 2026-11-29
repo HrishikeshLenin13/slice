@@ -17,3 +17,7 @@ class GraphTests(unittest.TestCase):
         symbol = graph.symbols["demo.VALUE"]
         self.assertIn("demo.BASE", symbol.global_refs)
         self.assertIn("demo.make", symbol.calls)
+
+    def test_dynamic_global_initializer(self):
+        graph = self.graph("VALUE = eval('1')\n")
+        self.assertFalse(graph.is_sound("demo.VALUE"))

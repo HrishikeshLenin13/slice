@@ -305,10 +305,9 @@ class RepoGraph:
         sym = self.symbols.get(sid)
         if sym is None:
             return False
-        if sym.kind in ("function", "method"):
-            rep = self.soundness.get(sid)
-            if rep and not rep.sound:
-                return False
+        rep = self.soundness.get(sid)
+        if rep and not rep.sound:
+            return False
         if self.module_soundness.get(sym.module) and not self.module_soundness[sym.module].sound:
             return False
         return True
