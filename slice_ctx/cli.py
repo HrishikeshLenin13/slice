@@ -140,7 +140,10 @@ def cmd_symbols(args: argparse.Namespace) -> int:
 
 
 def non_negative_depth(value: str) -> int:
-    depth = int(value)
+    try:
+        depth = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a non-negative integer") from None
     if depth < 0:
         raise argparse.ArgumentTypeError("depth must be non-negative")
     return depth
