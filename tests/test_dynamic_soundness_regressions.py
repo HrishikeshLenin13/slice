@@ -14,3 +14,15 @@ class DynamicImportTests(unittest.TestCase):
     def test_ordinary_call_does_not_trigger_import_warning(self):
         node = ast.parse("def load(name):\n    return str(name)\n").body[0]
         self.assertTrue(check_function(node).sound)
+
+
+class AnnotatedDispatchTests(unittest.TestCase):
+    def test_annotated_dispatch_is_flagged(self):
+        node = ast.parse("def run(key):\n    handler: object = HANDLERS[key]\n    return handler()\n").body[0]
+        report = check_function(node)
+        self.assertFalse(report.sound)
+        self.assertTrue(any("dispatch table" in reason for reason in report.reasons))
+
+    def test_annotation_without_subscript_stays_sound(self):
+        node = ast.parse("def run():\n    handler: object = print\n    handler()\n").body[0]
+        self.assertTrue(check_function(node).sound)
