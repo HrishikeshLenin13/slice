@@ -103,7 +103,10 @@ EXCLUDED_DIRECTORIES = frozenset({
 
 def discover_py_files(repo_root: str) -> list[str]:
     out = []
-    for dirpath, dirnames, filenames in os.walk(repo_root):
+    def raise_walk_error(error: OSError) -> None:
+        raise error
+
+    for dirpath, dirnames, filenames in os.walk(repo_root, onerror=raise_walk_error):
         dirnames[:] = [
             d for d in dirnames
             if d not in EXCLUDED_DIRECTORIES
