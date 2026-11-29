@@ -81,6 +81,10 @@ def _assigned_names(fn_node: ast.AST) -> set[str]:
             for alias in child.names:
                 if alias.name != "*":
                     names.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(child, (ast.MatchAs, ast.MatchStar)) and child.name is not None:
+            names.add(child.name)
+        elif isinstance(child, ast.MatchMapping) and child.rest is not None:
+            names.add(child.rest)
         elif isinstance(child, ast.ExceptHandler) and child.name is not None:
             names.add(child.name)
         elif isinstance(child, (ast.With, ast.AsyncWith)):
