@@ -133,6 +133,12 @@ class RepoGraph:
         self.callers: dict[str, set[str]] = {sid: set() for sid in symbols}
         self.soundness: dict[str, SoundnessReport] = {}
         self.module_soundness: dict[str, SoundnessReport] = {}
+        for sym in self.symbols.values():
+            sym.calls.clear()
+            sym.unresolved_calls.clear()
+            sym.type_refs.clear()
+            sym.global_refs.clear()
+            sym.bases.clear()
         self._build()
 
     # -- resolution helpers --------------------------------------------------
