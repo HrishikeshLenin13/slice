@@ -23,6 +23,12 @@ def _hash(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
+def _diff_lines(text: str) -> list[str]:
+    """Split on physical LF boundaries, retaining all other source characters."""
+    *terminated, tail = text.split("\n")
+    return [line + "\n" for line in terminated] + ([tail] if tail else [])
+
+
 @dataclass
 class ContextUnit:
     file_path: str
@@ -93,13 +99,13 @@ class Session:
             return ContextUnit(file_path, "unchanged", h, "")
 
         old_content = prior.get("content", "")
-        diff_lines = difflib.unified_diff(
-            old_content.splitlines(keepends=True),
-            content.splitlines(keepends=True),
+        patch_lines = difflib.unified_diff(
+            _diff_lines(old_content),
+            _diff_lines(content),
             fromfile=f"{file_path} (last seen)",
             tofile=f"{file_path} (now)",
         )
-        diff = "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n" for line in diff_lines)
+        diff = "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n" for line in patch_lines)
         self._state[file_path] = {"hash": h, "content": content}
         return ContextUnit(file_path, "changed", h, diff)
 
