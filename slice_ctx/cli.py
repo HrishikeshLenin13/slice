@@ -132,7 +132,15 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 def cmd_symbols(args: argparse.Namespace) -> int:
     _, symbols = parse_repo(args.repo)
     query = args.query.casefold()
-    ids = sorted(sid for sid in symbols if query in sid.casefold() and (not args.kind or symbols[sid].kind == args.kind) and (not args.module or symbols[sid].module == args.module or symbols[sid].module.startswith(args.module + ".")))
+    source_path = Path(args.repo, args.path).resolve() if args.path else None
+    ids = sorted(
+        sid
+        for sid, symbol in symbols.items()
+        if query in sid.casefold()
+        and (not args.kind or symbol.kind == args.kind)
+        and (not args.module or symbol.module == args.module or symbol.module.startswith(args.module + "."))
+        and (source_path is None or Path(symbol.file_path).resolve().is_relative_to(source_path))
+    )
     total = len(ids)
     selected = ids[args.offset:None if args.limit is None else args.offset + args.limit]
     values = [{"id":sid,"kind":symbols[sid].kind,"module":symbols[sid].module,"path":symbols[sid].file_path,"line":symbols[sid].lineno,"end_line":symbols[sid].end_lineno} for sid in selected] if args.details else selected
@@ -181,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
     listing.add_argument("repo")
     listing.add_argument("--query", default="")
     listing.add_argument("--module", help="exact module or dotted module subtree")
+    listing.add_argument("--path", help="source file or directory, relative to the repository root")
     listing.add_argument("--kind", choices=["function","class","method","global"])
     listing.add_argument("--json", action="store_true")
     listing.add_argument("--details", action="store_true",help="include kind, module and source locations; requires --json")

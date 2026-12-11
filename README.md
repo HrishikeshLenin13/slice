@@ -26,7 +26,7 @@ honesty is the actual contribution here, not the compression ratio.
 ```bash
 git clone https://github.com/HrishikeshLenin13/slice.git
 cd slice
-python -m unittest discover -s tests -v   # 20 tests, stdlib only, no install needed
+python -m unittest discover -s tests -v   # standard library only
 
 python examples/demo.py                    # the whole pitch in ~30 lines of output
 ```
@@ -34,8 +34,12 @@ python examples/demo.py                    # the whole pitch in ~30 lines of out
 Or as a CLI against your own repo:
 
 ```bash
+python -m slice_ctx symbols /path/to/repo --path pkg --kind method
 python -m slice_ctx analyze /path/to/repo --target pkg.module.ClassName.method
 ```
+
+`symbols --path` accepts a source file or directory relative to the repository
+and combines with the existing query, module and kind filters.
 
 ```
 target: pkg.module.ClassName.method
